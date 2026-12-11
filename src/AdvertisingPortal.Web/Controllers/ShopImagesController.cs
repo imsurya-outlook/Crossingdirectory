@@ -21,4 +21,13 @@ public class ShopImagesController : Controller
         var picture = await _shopImages.GetPictureAsync(shopId, ct);
         return picture is null ? NotFound() : File(picture.Data, picture.ContentType);
     }
+
+    // Extra photos (public.shop_photos) never change once saved; a removed photo's id is never reused.
+    [HttpGet("/shop-image/{shopId:int}/photos/{photoId:long}")]
+    [ResponseCache(Duration = 60 * 60 * 24 * 30, Location = ResponseCacheLocation.Any)]
+    public async Task<IActionResult> GetPhoto(int shopId, long photoId, CancellationToken ct)
+    {
+        var photo = await _shopImages.GetExtraPhotoAsync(shopId, photoId, ct);
+        return photo is null ? NotFound() : File(photo.Data, photo.ContentType);
+    }
 }

@@ -141,9 +141,15 @@ public class AdvertisementService : IAdvertisementService
                 DisplayOrder = i.DisplayOrder
             }).ToList();
 
-        // No uploaded images: show the linked shop's picture instead.
-        if (images.Count == 0 && (await ShopPictureUrlsAsync([ad])).TryGetValue(ad.ShopId ?? 0, out var shopPictureUrl))
-            images.Add(new AdvertisementImageDto { ImageUrl = shopPictureUrl, IsPrimary = true });
+        // No uploaded images: show the linked shop's main picture and its extra photos instead.
+        if (images.Count == 0 && ad.ShopId is int shopId)
+        {
+            if ((await ShopPictureUrlsAsync([ad])).TryGetValue(shopId, out var shopPictureUrl))
+                images.Add(new AdvertisementImageDto { ImageUrl = shopPictureUrl, IsPrimary = true });
+
+            foreach (var photoUrl in await _shopImages.GetExtraPhotoUrlsAsync(shopId))
+                images.Add(new AdvertisementImageDto { ImageUrl = photoUrl, IsPrimary = images.Count == 0, DisplayOrder = images.Count });
+        }
 
         return new AdvertisementDetailsDto
         {

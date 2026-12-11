@@ -74,6 +74,65 @@ public class ShopImageService : IShopImageService
         return picture;
     }
 
+    public async Task<IReadOnlyList<string>> GetExtraPhotoUrlsAsync(int shopId, CancellationToken ct = default)
+    {
+        var urls = new List<string>();
+        if (!_db.Database.IsNpgsql())
+            return urls;
+
+        try
+        {
+            // Photos are only ever added or deleted, never changed, so the photo id alone is a stable cache key.
+            await QueryAsync(
+                "SELECT photo_id FROM public.shop_photos WHERE shop_id = @id ORDER BY photo_id",
+                command => AddParameter(command, "id", shopId),
+                async reader =>
+                {
+                    while (await reader.ReadAsync(ct))
+                        urls.Add($"/shop-image/{shopId}/photos/{reader.GetInt64(0)}");
+                },
+                ct);
+        }
+        catch (DbException ex)
+        {
+            // Most likely public.shop_photos has not been created yet (WhatsApp app's Sql/shop_photos.sql).
+            _logger.LogWarning(ex, "Could not read extra photos of shop {ShopId}.", shopId);
+            urls.Clear();
+        }
+
+        return urls;
+    }
+
+    public async Task<ShopPicture?> GetExtraPhotoAsync(int shopId, long photoId, CancellationToken ct = default)
+    {
+        if (!_db.Database.IsNpgsql())
+            return null;
+
+        ShopPicture? picture = null;
+        try
+        {
+            await QueryAsync(
+                "SELECT data, content_type FROM public.shop_photos WHERE photo_id = @photo_id AND shop_id = @shop_id",
+                command =>
+                {
+                    AddParameter(command, "photo_id", photoId);
+                    AddParameter(command, "shop_id", shopId);
+                },
+                async reader =>
+                {
+                    if (await reader.ReadAsync(ct))
+                        picture = new ShopPicture(reader.GetFieldValue<byte[]>(0), reader.IsDBNull(1) ? "image/webp" : reader.GetString(1));
+                },
+                ct);
+        }
+        catch (DbException ex)
+        {
+            _logger.LogWarning(ex, "Could not read extra photo {PhotoId} of shop {ShopId}.", photoId, shopId);
+        }
+
+        return picture;
+    }
+
     private async Task QueryAsync(string sql, Action<DbCommand> addParameters, Func<DbDataReader, Task> read, CancellationToken ct)
     {
         var connection = _db.Database.GetDbConnection();

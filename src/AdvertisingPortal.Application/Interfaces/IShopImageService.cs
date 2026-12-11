@@ -11,6 +11,15 @@ public interface IShopImageService
 
     /// <summary>The stored picture, or null when the shop has none.</summary>
     Task<ShopPicture?> GetPictureAsync(int shopId, CancellationToken ct = default);
+
+    /// <summary>
+    /// URLs of the shop's extra photos (public.shop_photos, the "More photos" of the WhatsApp admin portal),
+    /// oldest first. Empty when the shop has none or the table does not exist.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetExtraPhotoUrlsAsync(int shopId, CancellationToken ct = default);
+
+    /// <summary>One extra photo of the shop, or null when the shop has no photo with that id.</summary>
+    Task<ShopPicture?> GetExtraPhotoAsync(int shopId, long photoId, CancellationToken ct = default);
 }
 
 public sealed record ShopPicture(byte[] Data, string ContentType);
